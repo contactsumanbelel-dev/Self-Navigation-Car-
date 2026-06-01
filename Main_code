@@ -1,0 +1,232 @@
+#include <ESP32Servo.h>
+#define BatPin 34
+#define servoPin 15
+#define echoPin 35
+#define trigPin 25
+#define ENA 33
+#define ENB 32
+#define IN1 21
+#define IN2 19
+#define IN3 18
+#define IN4 26
+long speed;
+int logicState;
+
+float ADC = 4095.0;
+float BatVoltage(int x);
+float getDistance();
+float frontDistance, leftDistance, rightDistance, front_rightDistance, front_leftDistance;
+
+Servo myservo;
+
+void setup() {
+  // put your setup code here, to run once:
+  Serial.begin(115200);
+  myservo.attach(servoPin);
+  pinMode(2, OUTPUT);
+  pinMode(IN1, OUTPUT);
+  pinMode(IN2, OUTPUT);
+  pinMode(IN3, OUTPUT);
+  pinMode(IN4, OUTPUT);
+  pinMode(ENA, OUTPUT);
+  pinMode(ENB, OUTPUT);
+  pinMode(echoPin, INPUT);
+  pinMode(trigPin, OUTPUT);
+}
+
+void loop() {
+  // put your main code here, to run repeatedly:
+  myservo.write(90);
+
+  int rawADC = analogRead(BatPin);
+  float x = BatVoltage(rawADC);
+  if (x >= 8) {
+    digitalWrite(2, HIGH);
+    frontDistance = getDistance();
+  Serial.println(frontDistance);
+
+  // to reduce the dilema when distance in the borderlinne we are doing logicState
+  if (frontDistance > 45) {
+    logicState = 1;
+  } else if (frontDistance >= 30 and frontDistance <= 45) {
+    logicState = 2;
+
+  }
+
+  else if (frontDistance < 30) {
+    logicState = 3;
+  }
+
+
+  if (logicState == 1) {
+
+    speed = 180;
+    moveForward(speed);
+  }
+
+  if (logicState == 2) {
+    speed = map(frontDistance, 10, 30, 100, 255);
+    moveForward(speed);
+  }
+
+  if (logicState == 3) {
+    stopCar();
+    moveReverse(155);
+    View();
+    Serial.println(rightDistance);
+    //remining check
+    if (leftDistance>=30 or rightDistance>=30) {
+      if(leftDistance>rightDistance){
+        moveLeft(155);
+
+      }
+      else if (rightDistance>leftDistance) {
+        moveRight(155);
+      
+      }
+
+    else if (leftDistance<30 and rightDistance<30) {
+
+      moveReverse(155);
+      while(!(leftDistance>30 or rightDistance>30)) {
+      moveReverse(155);
+    }
+    
+
+    
+    }
+
+    
+    
+    }
+    delay(500);
+  }
+  }
+  else {
+    digitalWrite(ENA, 0);
+    digitalWrite(ENB, 0);
+    digitalWrite(2, HIGH);
+    delay(100);
+    digitalWrite(2, LOW);
+    
+  }
+  
+
+  delay(500);
+}
+
+float BatVoltage(int x) {
+  float pinVoltage = (x / ADC) * 3.5;
+
+  float batteryVoltage = (41.6 / 9.6) * pinVoltage;
+
+
+  return batteryVoltage;
+}
+
+float getDistance() {
+  long distance;
+  long duration;
+  digitalWrite(trigPin, LOW);  // initializing trigPin as lOW
+  delayMicroseconds(2);
+  digitalWrite(trigPin, HIGH);  // then giving a signal for triggering the pin
+  delayMicroseconds(10);
+  digitalWrite(trigPin, LOW);
+
+  duration = pulseIn(echoPin, HIGH);
+  distance = duration / 58.2;
+  return distance;
+}
+
+// --- Motor Functions ---
+
+void moveForward(int speed) {
+  // Motor A
+  myservo.write(90);
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  analogWrite(ENA, speed);  // PWM speed control
+
+  // Motor B
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENB, speed);  // PWM speed control
+}
+
+void moveReverse(int speed) {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, HIGH);
+  analogWrite(ENA, speed);  // PWM speed control
+
+  // Motor B
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, HIGH);
+  analogWrite(ENB, speed);  // PWM speed control
+  delay(500);
+  stopCar();
+  View();
+}
+
+
+
+
+void stopCar() {
+  // Cutting power to both motors
+  analogWrite(ENA, 0);
+  analogWrite(ENB, 0);
+
+  // Optional: Set pins to LOW to be safe
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+}
+
+void View() {
+  myservo.write(45);
+  front_leftDistance = getDistance();
+  delay(500);
+  myservo.write(0);
+  leftDistance = getDistance();
+  delay(500);
+  myservo.write(90);
+  frontDistance = getDistance();
+  delay(500);
+  myservo.write(135);
+  front_rightDistance = getDistance();
+  delay(500);
+  myservo.write(180);
+  rightDistance = getDistance();
+  delay(500);
+  myservo.write(90);
+  frontDistance = getDistance();
+  delay(500);
+}
+
+void moveRight(int speed) {
+  digitalWrite(IN1, HIGH);
+  digitalWrite(IN2, LOW);
+  analogWrite(ENA, speed);  // PWM speed control
+
+  // Motor B
+  digitalWrite(IN3, LOW);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENB, 0);  // PWM speed control
+  delay(1100);
+  stopCar();
+  View();
+  
+}
+void moveLeft(int speed) {
+  digitalWrite(IN1, LOW);
+  digitalWrite(IN2, LOW);
+  analogWrite(ENA, 0);  // PWM speed control
+
+  // Motor B
+  digitalWrite(IN3, HIGH);
+  digitalWrite(IN4, LOW);
+  analogWrite(ENB, speed);  // PWM speed control
+  delay(1100);
+  stopCar();
+  View();
+}
